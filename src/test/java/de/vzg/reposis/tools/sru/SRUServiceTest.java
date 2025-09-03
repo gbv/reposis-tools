@@ -1,12 +1,13 @@
 package de.vzg.reposis.tools.sru;
 
-import de.vzg.reposis.tools.pica.PicaUtils;
+import java.util.List;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.List;
+import de.vzg.reposis.tools.pica.PicaUtils;
 
 @SpringBootTest
 class SRUServiceTest {
@@ -43,7 +44,8 @@ class SRUServiceTest {
 
         // Assert that all expected PPNs are present in the actual PPNs
         Assertions.assertTrue(actualPpns.containsAll(expectedPpns),
-            "Expected PPNs " + expectedPpns + " not found or incomplete in SRU results for ISSN " + testIssn + ". Found: " + actualPpns);
+            "Expected PPNs " + expectedPpns + " not found or incomplete in SRU results for ISSN " + testIssn
+                + ". Found: " + actualPpns);
 
         // Optional: Assert that no unexpected PPNs were found (if the result set should be exact)
         Assertions.assertEquals(expectedPpns.size(), actualPpns.size(),

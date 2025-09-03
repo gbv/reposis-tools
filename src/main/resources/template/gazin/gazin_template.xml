@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mycoreobject xmlns:xlink="http://www.w3.org/1999/xlink"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:noNamespaceSchemaLocation="datamodel-mods.xsd" ID="repper_mods_00000000"
+  version="2023.06.3-SNAPSHOT">
+  <structure>
+    <parents class="MCRMetaLinkID">
+      <parent inherited="0" xlink:type="locator" xlink:href=""/>
+    </parents>
+  </structure>
+  <metadata>
+    <def.modsContainer class="MCRMetaXML" heritable="false" notinherit="true">
+      <modsContainer inherited="0">
+        <mods:mods xmlns:mods="http://www.loc.gov/mods/v3">
+          <mods:typeOfResource>sound recording-musical</mods:typeOfResource>
+          <mods:genre type="intern" authorityURI="http://www.mycore.org/classifications/mir_genres"
+            valueURI="http://www.mycore.org/classifications/mir_genres#research_data"/>
+          <mods:titleInfo xml:lang="ku" xlink:type="simple">
+            <mods:title>ku</mods:title>
+          </mods:titleInfo>
+          <mods:titleInfo xml:lang="tr" type="translated" xlink:type="simple">
+            <mods:title>tr</mods:title>
+          </mods:titleInfo>
+          <mods:name type="personal" xlink:type="simple">
+            <mods:displayForm>Dengbêj Gazîn</mods:displayForm>
+            <mods:role>
+              <mods:roleTerm authority="marcrelator" type="code">art</mods:roleTerm>
+            </mods:role>
+            <mods:namePart type="given">Dengbêj</mods:namePart>
+            <mods:namePart type="family">Gazîn</mods:namePart>
+          </mods:name>
+          <mods:originInfo eventType="publication">
+            <mods:dateIssued encoding="w3cdtf">2025</mods:dateIssued>
+            <mods:place>
+              <mods:placeTerm type="text">Bonn</mods:placeTerm>
+            </mods:place>
+            <mods:publisher>perspectivia.net</mods:publisher>
+          </mods:originInfo>
+          <mods:originInfo eventType="creation">
+            <mods:place>
+              <mods:placeTerm type="text">Van</mods:placeTerm>
+            </mods:place>
+          </mods:originInfo>
+          <mods:language>
+            <mods:languageTerm authority="rfc5646" type="code">ku</mods:languageTerm>
+          </mods:language>
+          <mods:classification authority="ddc" displayLabel="ddc">78</mods:classification>
+          <mods:accessCondition type="use and reproduction"
+            xlink:href="http://www.mycore.org/classifications/mir_licenses#rights_reserved"
+            xlink:type="simple"/>
+          <mods:accessCondition type="copyrightMD" xlink:type="simple">
+            <cmd:copyright xmlns:cmd="http://www.cdlib.org/inside/diglib/copyrightMD"
+              copyright.status="copyrighted" publication.status="published"
+              xsi:schemaLocation="http://www.cdlib.org/inside/diglib/copyrightMD https://www.cdlib.org/groups/rmg/docs/copyrightMD.xsd">
+              <cmd:rights.holder>
+                <cmd:name>Dengbêj Gazîn Erbengemeinschaft</cmd:name>
+              </cmd:rights.holder>
+            </cmd:copyright>
+          </mods:accessCondition>
+          <mods:subject xlink:type="simple">
+            <mods:geographic authority="gnd" valueURI="https://d-nb.info/gnd/4806136-0">Provinz Van
+              (Türkei, Nordost)
+            </mods:geographic>
+          </mods:subject>
+          <mods:classification
+            authorityURI="http://perspectivia.gbv.de/api/v1/classifications/epoch"
+            displayLabel="epoch"
+            valueURI="http://perspectivia.gbv.de/api/v1/classifications/epoch#NZG"/>
+          <mods:name type="corporate"
+            authorityURI="http://www.mycore.org/classifications/mir_institutes"
+            valueURI="http://www.mycore.org/classifications/mir_institutes#oi.istanbul"
+            xlink:type="simple">
+            <mods:role>
+              <mods:roleTerm authority="marcrelator" type="code">his</mods:roleTerm>
+            </mods:role>
+          </mods:name>
+        </mods:mods>
+      </modsContainer>
+    </def.modsContainer>
+  </metadata>
+  <service>
+    <servflags class="MCRMetaLangText">
+      <servflag type="alias" inherited="0" form="plain"></servflag>
+    </servflags>
+    <servstates class="MCRMetaClassification">
+      <servstate inherited="0" classid="state" categid="submitted"/>
+    </servstates>
+  </service>
+</mycoreobject>

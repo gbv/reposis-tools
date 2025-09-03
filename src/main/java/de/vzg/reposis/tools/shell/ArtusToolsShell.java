@@ -1,11 +1,36 @@
-package de.vzg.reposis.tools;
+package de.vzg.reposis.tools.shell;
 
-// Removed ClasspathUriResolver import as it's no longer used directly in this class
-import de.vzg.reposis.tools.mycore.MyCoReObjectService;
-import de.vzg.reposis.tools.mycore.PicaMyCoReConversionService;
-import de.vzg.reposis.tools.pica.PicaConversionService;
-import de.vzg.reposis.tools.pica.PicaUtils;
-import de.vzg.reposis.tools.sru.SRUService;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+import java.util.Properties;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Result;
+import javax.xml.transform.Source;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerConfigurationException;
+import javax.xml.transform.TransformerException;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.stream.StreamResult;
+import javax.xml.transform.stream.StreamSource;
+
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.Namespace;
@@ -19,60 +44,45 @@ import org.mycore.pica2mods.xsl.Pica2ModsXSLTURIResolver;
 import org.mycore.pica2mods.xsl.model.Pica2ModsConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.shell.standard.ShellComponent;
-import org.springframework.shell.standard.ShellMethod;
-import org.springframework.shell.standard.ShellOption;
+import org.springframework.shell.command.annotation.Command;
+import org.springframework.shell.command.annotation.Option;
 
-import javax.xml.transform.*;
-import javax.xml.transform.stream.StreamResult;
-import javax.xml.transform.stream.StreamSource;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
-import java.util.List;
-import java.util.Properties;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import de.vzg.reposis.tools.mycore.MyCoReObjectService;
+import de.vzg.reposis.tools.mycore.PicaMyCoReConversionService;
+import de.vzg.reposis.tools.pica.PicaConversionService;
+import de.vzg.reposis.tools.pica.PicaUtils;
+import de.vzg.reposis.tools.sru.SRUService;
 
+@Command(command = "artus-tools")
+public class ArtusToolsShell {
 
-@ShellComponent
-public class ToolsShell {
-
-    private static final Logger log = LoggerFactory.getLogger(ToolsShell.class);
-
+    private static final Logger log = LoggerFactory.getLogger(ArtusToolsShell.class);
+    // XPath for selecting 002@ $0
+    private static final Namespace PICA_XML_NS = Namespace.getNamespace("pica", "info:srw/schema/5/picaXML-v1.0");
+    private static final XPathExpression<Element> PICA_002A_SUBFIELD_0_XPATH = XPathFactory.instance().compile(
+        "pica:datafield[@tag='002@']/pica:subfield[@code='0']", Filters.element(), null, PICA_XML_NS);
     private final PicaConversionService picaConversionService;
     private final PicaMyCoReConversionService picaMyCoReConversionService;
     private final SRUService sruService; // Added
     private final MyCoReObjectService myCoReObjectService; // Added
 
-    // XPath for selecting 002@ $0
-    private static final Namespace PICA_XML_NS = Namespace.getNamespace("pica", "info:srw/schema/5/picaXML-v1.0");
-    private static final XPathExpression<Element> PICA_002A_SUBFIELD_0_XPATH = XPathFactory.instance().compile(
-            "pica:datafield[@tag='002@']/pica:subfield[@code='0']", Filters.element(), null, PICA_XML_NS);
-
-
     // Constructor injection for the services
-    @Autowired // Ensure Spring injects all required beans
-    public ToolsShell(PicaConversionService picaConversionService,
-                      PicaMyCoReConversionService picaMyCoReConversionService,
-                      SRUService sruService, // Added
-                      MyCoReObjectService myCoReObjectService) { // Added
+    public ArtusToolsShell(PicaConversionService picaConversionService,
+        PicaMyCoReConversionService picaMyCoReConversionService,
+        SRUService sruService, // Added
+        MyCoReObjectService myCoReObjectService) { // Added
         this.picaConversionService = picaConversionService;
         this.picaMyCoReConversionService = picaMyCoReConversionService;
         this.sruService = sruService; // Added
         this.myCoReObjectService = myCoReObjectService; // Added
     }
 
-    @ShellMethod(key = "convert-import-picaxml", value = "Converts PICA Importformat file to PICA XML.")
+    @Command(command = "convert-import-picaxml", description = "Converts PICA Importformat file to PICA XML.")
     public void convertPica(
-            @ShellOption(value = {"-i", "--input"}, help = "Path to the input PICA Importformat file.") String input,
-        @ShellOption(value = { "-o", "--output" }, help = "Path to the output PICA XML file.") String output) {
+        @Option(shortNames = { 'i' }, longNames = { "input" },
+            description = "Path to the input PICA Importformat file.", required = true) String input,
+        @Option(shortNames = { 'o' }, longNames = { "output" }, description = "Path to the output PICA XML file.",
+            required = true) String output) {
 
         Path inputPath = Paths.get(input);
         Path outputPath = Paths.get(output);
@@ -91,22 +101,28 @@ public class ToolsShell {
         }
     }
 
-
-    @ShellMethod(key = "convert-pica-mycore", value = "Converts PICA XML to MyCoRe objects.")
+    @Command(command = "convert-pica-mycore", description = "Converts PICA XML to MyCoRe objects.")
     public void convertPicaXMLToMyCoReObjects(
-            @ShellOption(value = {"-i", "--input"}, help = "Path to the input PICA XML file.") String input,
-            @ShellOption(value = {"-o", "--output"}, help = "Path to the directory for outputting MyCoRe objects.") String output,
-            @ShellOption(value = {"--id-mapper"}, help = "Path to the file containing ISBN, ISSN, URN to MyCoRe ID mappings (Properties format). Will be created/updated.") String idMapperPathStr,
-            @ShellOption(value = {"--id-base"}, help = "Template for generating new MyCoRe object IDs (e.g., artus_mods_00000000).") String idBase,
-            @ShellOption(value = { "-s", "--stylesheet" },
-                    help = "Path to the XSLT stylesheet in the classpath for transformation.") String stylesheet
-    ) {
+        @Option(shortNames = { 'i' }, longNames = { "input" }, description = "Path to the input PICA XML file.",
+            required = true) String input,
+        @Option(shortNames = { 'o' }, longNames = { "output" },
+            description = "Path to the directory for outputting MyCoRe objects.", required = true) String output,
+        @Option(longNames = { "id-mapper" },
+            description = "Path to the file containing ISBN, ISSN, URN to MyCoRe ID mappings (Properties format). Will be created/updated.",
+            required = true) String idMapperPathStr,
+        @Option(longNames = { "id-base" },
+            description = "Template for generating new MyCoRe object IDs (e.g., artus_mods_00000000).",
+            required = true) String idBase,
+        @Option(shortNames = { 's' }, longNames = { "stylesheet" },
+            description = "Path to the XSLT stylesheet in the classpath for transformation.",
+            required = true) String stylesheet) {
         Path inputPath = Paths.get(input);
         Path outputDirPath = Paths.get(output);
         Path idMapperPath = Paths.get(idMapperPathStr);
 
         try {
-            picaMyCoReConversionService.convertPicaXmlToMyCoRe(inputPath, outputDirPath, idMapperPath, idBase, stylesheet);
+            picaMyCoReConversionService.convertPicaXmlToMyCoRe(inputPath, outputDirPath, idMapperPath, idBase,
+                stylesheet);
             System.out.println("PICA XML to MyCoRe conversion completed successfully.");
         } catch (FileNotFoundException e) {
             System.err.println("Error: Input file not found: " + e.getMessage());
@@ -126,14 +142,22 @@ public class ToolsShell {
         }
     }
 
-    @ShellMethod(key = "convert-isbn-list", value = "Fetches PICA records for a list of ISBNs via SRU and converts them to MyCoRe objects.")
+    @Command(command = "convert-isbn-list",
+        description = "Fetches PICA records for a list of ISBNs via SRU and converts them to MyCoRe objects.")
     public void convertIsbnList(
-            @ShellOption(value = {"-i", "--input"}, help = "Path to the input file containing ISBNs (one per line).") String input,
-            @ShellOption(value = {"-o", "--output"}, help = "Path to the directory for outputting MyCoRe objects.") String output,
-            @ShellOption(value = {"--id-mapper"}, help = "Path to the file containing ISBN/PPN to MyCoRe ID mappings (Properties format). Will be created/updated.") String idMapperPathStr,
-            @ShellOption(value = {"--id-base"}, help = "Template for generating new MyCoRe object IDs (e.g., reposis_mods_00000000).") String idBase,
-            @ShellOption(value = {"-s", "--stylesheet"}, help = "Path to the XSLT stylesheet in the classpath for transformation (e.g., pica2mods_artus.xsl).") String stylesheet
-    ) {
+        @Option(shortNames = { 'i' }, longNames = { "input" },
+            description = "Path to the input file containing ISBNs (one per line).", required = true) String input,
+        @Option(shortNames = { 'o' }, longNames = { "output" },
+            description = "Path to the directory for outputting MyCoRe objects.", required = true) String output,
+        @Option(longNames = { "id-mapper" },
+            description = "Path to the file containing ISBN/PPN to MyCoRe ID mappings (Properties format). Will be created/updated.",
+            required = true) String idMapperPathStr,
+        @Option(longNames = { "id-base" },
+            description = "Template for generating new MyCoRe object IDs (e.g., reposis_mods_00000000).",
+            required = true) String idBase,
+        @Option(shortNames = { 's' }, longNames = { "stylesheet" },
+            description = "Path to the XSLT stylesheet in the classpath for transformation (e.g., pica2mods_artus.xsl).",
+            required = true) String stylesheet) {
         Path inputPath = Paths.get(input);
         Path outputDirPath = Paths.get(output);
         Path idMapperPath = Paths.get(idMapperPathStr);
@@ -166,12 +190,13 @@ public class ToolsShell {
 
             Pica2ModsManager pica2ModsManager = new Pica2ModsManager(pica2ModsConfig);
 
-            TransformerFactory transformerFactory = TransformerFactory.newInstance("net.sf.saxon.TransformerFactoryImpl", null);
+            TransformerFactory transformerFactory =
+                TransformerFactory.newInstance("net.sf.saxon.TransformerFactoryImpl", null);
             transformerFactory.setURIResolver(new Pica2ModsXSLTURIResolver(pica2ModsManager));
             transformerFactory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
 
             String xsltPath = "/xsl/" + stylesheet;
-            InputStream xsltStream = ToolsShell.class.getResourceAsStream(xsltPath);
+            InputStream xsltStream = ArtusToolsShell.class.getResourceAsStream(xsltPath);
             if (xsltStream == null) {
                 throw new TransformerConfigurationException("XSLT file not found on classpath: " + xsltPath);
             }
@@ -189,9 +214,9 @@ public class ToolsShell {
 
             // 5. Read ISBNs and process
             List<String> isbns = Files.readAllLines(inputPath, StandardCharsets.UTF_8).stream()
-                    .map(String::trim)
-                    .filter(line -> !line.isEmpty() && !line.startsWith("#")) // Ignore empty lines and comments
-                    .collect(Collectors.toList());
+                .map(String::trim)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#")) // Ignore empty lines and comments
+                .collect(Collectors.toList());
 
             log.info("Found {} ISBNs to process.", isbns.size());
             int processedCount = 0;
@@ -210,7 +235,8 @@ public class ToolsShell {
 
                     // Check if ISBN is already mapped using the prefixed key
                     if (idMapper.containsKey(isbnKey)) {
-                        log.info("ISBN {} (Key: {}) already mapped to {}. Skipping.", isbn, isbnKey, idMapper.getProperty(isbnKey));
+                        log.info("ISBN {} (Key: {}) already mapped to {}. Skipping.", isbn, isbnKey,
+                            idMapper.getProperty(isbnKey));
                         skippedCount++;
                         continue;
                     }
@@ -260,7 +286,8 @@ public class ToolsShell {
                         idMapper.setProperty(isbnKey, mycoreId); // Map ISBN with prefix
                         mapperChanged = true;
                         newIdsGenerated++;
-                        log.info("Generated new MyCoRe ID {} for PPN {} (Key: {}) / ISBN {} (Key: {})", mycoreId, ppn, ppnKey, isbn, isbnKey);
+                        log.info("Generated new MyCoRe ID {} for PPN {} (Key: {}) / ISBN {} (Key: {})", mycoreId, ppn,
+                            ppnKey, isbn, isbnKey);
                     }
 
                     // Perform XSLT Transformation
@@ -281,7 +308,8 @@ public class ToolsShell {
 
                     // Write the final MyCoRe object file
                     Path outputFilePath = outputDirPath.resolve(mycoreId + ".xml");
-                    try (OutputStreamWriter fileWriter = new OutputStreamWriter(new BufferedOutputStream(Files.newOutputStream(outputFilePath)), StandardCharsets.UTF_8)) {
+                    try (OutputStreamWriter fileWriter = new OutputStreamWriter(
+                        new BufferedOutputStream(Files.newOutputStream(outputFilePath)), StandardCharsets.UTF_8)) {
                         finalOutputter.output(mycoreDocument, fileWriter);
                         log.debug("Successfully wrote MyCoRe object to {}", outputFilePath);
                     }
@@ -320,15 +348,22 @@ public class ToolsShell {
         }
     }
 
-
-    @ShellMethod(key = "convert-issn-list", value = "Fetches PICA records for a list of ISSNs via SRU and converts them to MyCoRe objects.")
+    @Command(command = "convert-issn-list",
+        description = "Fetches PICA records for a list of ISSNs via SRU and converts them to MyCoRe objects.")
     public void convertIssnList(
-            @ShellOption(value = {"-i", "--input"}, help = "Path to the input file containing ISSNs (one per line).") String input,
-            @ShellOption(value = {"-o", "--output"}, help = "Path to the directory for outputting MyCoRe objects.") String output,
-            @ShellOption(value = {"--id-mapper"}, help = "Path to the file containing ISSN/PPN to MyCoRe ID mappings (Properties format). Will be created/updated.") String idMapperPathStr,
-            @ShellOption(value = {"--id-base"}, help = "Template for generating new MyCoRe object IDs (e.g., reposis_mods_00000000).") String idBase,
-            @ShellOption(value = {"-s", "--stylesheet"}, help = "Path to the XSLT stylesheet in the classpath for transformation (e.g., pica2mods_artus.xsl).") String stylesheet
-    ) {
+        @Option(shortNames = { 'i' }, longNames = { "input" },
+            description = "Path to the input file containing ISSNs (one per line).", required = true) String input,
+        @Option(shortNames = { 'o' }, longNames = { "output" },
+            description = "Path to the directory for outputting MyCoRe objects.", required = true) String output,
+        @Option(longNames = { "id-mapper" },
+            description = "Path to the file containing ISSN/PPN to MyCoRe ID mappings (Properties format). Will be created/updated.",
+            required = true) String idMapperPathStr,
+        @Option(longNames = { "id-base" },
+            description = "Template for generating new MyCoRe object IDs (e.g., reposis_mods_00000000).",
+            required = true) String idBase,
+        @Option(shortNames = { 's' }, longNames = { "stylesheet" },
+            description = "Path to the XSLT stylesheet in the classpath for transformation (e.g., pica2mods_artus.xsl).",
+            required = true) String stylesheet) {
         Path inputPath = Paths.get(input);
         Path outputDirPath = Paths.get(output);
         Path idMapperPath = Paths.get(idMapperPathStr);
@@ -361,12 +396,13 @@ public class ToolsShell {
 
             Pica2ModsManager pica2ModsManager = new Pica2ModsManager(pica2ModsConfig);
 
-            TransformerFactory transformerFactory = TransformerFactory.newInstance("net.sf.saxon.TransformerFactoryImpl", null);
+            TransformerFactory transformerFactory =
+                TransformerFactory.newInstance("net.sf.saxon.TransformerFactoryImpl", null);
             transformerFactory.setURIResolver(new Pica2ModsXSLTURIResolver(pica2ModsManager));
             transformerFactory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
 
             String xsltPath = "/xsl/" + stylesheet;
-            InputStream xsltStream = ToolsShell.class.getResourceAsStream(xsltPath);
+            InputStream xsltStream = ArtusToolsShell.class.getResourceAsStream(xsltPath);
             if (xsltStream == null) {
                 throw new TransformerConfigurationException("XSLT file not found on classpath: " + xsltPath);
             }
@@ -384,9 +420,9 @@ public class ToolsShell {
 
             // 5. Read ISSNs and process
             List<String> issns = Files.readAllLines(inputPath, StandardCharsets.UTF_8).stream()
-                    .map(String::trim)
-                    .filter(line -> !line.isEmpty() && !line.startsWith("#")) // Ignore empty lines and comments
-                    .collect(Collectors.toList());
+                .map(String::trim)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#")) // Ignore empty lines and comments
+                .collect(Collectors.toList());
 
             log.info("Found {} ISSNs to process.", issns.size());
             int processedCount = 0;
@@ -405,7 +441,8 @@ public class ToolsShell {
 
                     // Check if ISSN is already mapped using the prefixed key
                     if (idMapper.containsKey(issnKey)) {
-                        log.info("ISSN {} (Key: {}) already mapped to {}. Skipping.", issn, issnKey, idMapper.getProperty(issnKey));
+                        log.info("ISSN {} (Key: {}) already mapped to {}. Skipping.", issn, issnKey,
+                            idMapper.getProperty(issnKey));
                         skippedCount++;
                         continue;
                     }
@@ -455,7 +492,8 @@ public class ToolsShell {
                         idMapper.setProperty(issnKey, mycoreId); // Map ISSN with prefix
                         mapperChanged = true;
                         newIdsGenerated++;
-                        log.info("Generated new MyCoRe ID {} for PPN {} (Key: {}) / ISSN {} (Key: {})", mycoreId, ppn, ppnKey, issn, issnKey);
+                        log.info("Generated new MyCoRe ID {} for PPN {} (Key: {}) / ISSN {} (Key: {})", mycoreId, ppn,
+                            ppnKey, issn, issnKey);
                     }
 
                     // Perform XSLT Transformation
@@ -476,7 +514,8 @@ public class ToolsShell {
 
                     // Write the final MyCoRe object file
                     Path outputFilePath = outputDirPath.resolve(mycoreId + ".xml");
-                    try (OutputStreamWriter fileWriter = new OutputStreamWriter(new BufferedOutputStream(Files.newOutputStream(outputFilePath)), StandardCharsets.UTF_8)) {
+                    try (OutputStreamWriter fileWriter = new OutputStreamWriter(
+                        new BufferedOutputStream(Files.newOutputStream(outputFilePath)), StandardCharsets.UTF_8)) {
                         finalOutputter.output(mycoreDocument, fileWriter);
                         log.debug("Successfully wrote MyCoRe object to {}", outputFilePath);
                     }
@@ -515,7 +554,6 @@ public class ToolsShell {
         }
     }
 
-
     // --- Helper Methods ---
 
     /**
@@ -536,13 +574,16 @@ public class ToolsShell {
 
         for (Element record : records) {
             if (checkPicaField002AStartsWith(record, priorityPrefix)) {
-                log.debug("Found prioritized record (002@ $0 starts with '{}') for identifier {}", priorityPrefix, identifier);
+                log.debug("Found prioritized record (002@ $0 starts with '{}') for identifier {}", priorityPrefix,
+                    identifier);
                 return record; // Return the first matching record directly
             }
         }
 
         // No record matched the priority rule, return the first record found
-        log.debug("No record matched priority rule (002@ $0 starts with '{}') for identifier {}. Selecting first record.", priorityPrefix, identifier);
+        log.debug(
+            "No record matched priority rule (002@ $0 starts with '{}') for identifier {}. Selecting first record.",
+            priorityPrefix, identifier);
         return records.getFirst(); // Return the first record directly
     }
 
@@ -588,7 +629,8 @@ public class ToolsShell {
         if (idMapperPath.getParent() != null) {
             Files.createDirectories(idMapperPath.getParent());
         }
-        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(idMapperPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING))) {
+        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(idMapperPath, StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING))) {
             idMapper.store(os, "Identifier (isbn:..., issn:..., ppn:...) to MyCoRe ID Mapping");
         }
         log.debug("ID mapper saved successfully.");
@@ -607,7 +649,8 @@ public class ToolsShell {
         IdGenerator(String idBase, Properties idMapper) {
             Matcher matcher = Pattern.compile("^(.*?)(\\d+)$").matcher(idBase);
             if (!matcher.matches()) {
-                throw new IllegalArgumentException("Invalid idBase format. Expected format like 'prefix_NNN'. Got: " + idBase);
+                throw new IllegalArgumentException(
+                    "Invalid idBase format. Expected format like 'prefix_NNN'. Got: " + idBase);
             }
             this.prefix = matcher.group(1);
             String numberPart = matcher.group(2);
@@ -624,19 +667,20 @@ public class ToolsShell {
             // This ensures that if base is '...000' and no higher ID exists, the counter starts at 0,
             // and the first generated ID (using incrementAndGet) will be '...001'.
             this.counter = new AtomicLong(Math.max(initialBaseNumber, maxExistingNumber));
-            log.info("ID Generator initialized. Prefix='{}', Format='{}', Next ID number={}", prefix, format, counter.get() + 1);
+            log.info("ID Generator initialized. Prefix='{}', Format='{}', Next ID number={}", prefix, format,
+                counter.get() + 1);
         }
 
         private long findMaxExistingNumber(Properties idMapper) {
             return idMapper.stringPropertyNames().stream()
-                    .map(idMapper::getProperty) // Get MyCoRe IDs (the values)
-                    .distinct() // Avoid parsing the same ID multiple times if mapped from different keys
-                    .map(idPattern::matcher)
-                    .filter(Matcher::matches)
-                    .map(m -> m.group(1))
-                    .mapToLong(Long::parseLong)
-                    .max()
-                    .orElse(-1L); // Default if no matching IDs found
+                .map(idMapper::getProperty) // Get MyCoRe IDs (the values)
+                .distinct() // Avoid parsing the same ID multiple times if mapped from different keys
+                .map(idPattern::matcher)
+                .filter(Matcher::matches)
+                .map(m -> m.group(1))
+                .mapToLong(Long::parseLong)
+                .max()
+                .orElse(-1L); // Default if no matching IDs found
         }
 
         String generateNextId() {

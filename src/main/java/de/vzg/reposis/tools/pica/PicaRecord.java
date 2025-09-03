@@ -19,10 +19,12 @@ public class PicaRecord {
         return fields;
     }
 
-     @Override
+    @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
         PicaRecord that = (PicaRecord) o;
         return Objects.equals(fields, that.fields);
     }
@@ -35,7 +37,7 @@ public class PicaRecord {
     @Override
     public String toString() {
         return "PicaRecord{" +
-               "fields=" + fields +
-               '}';
+            "fields=" + fields +
+            '}';
     }
 }

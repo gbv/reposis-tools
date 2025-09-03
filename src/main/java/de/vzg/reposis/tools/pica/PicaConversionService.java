@@ -44,7 +44,8 @@ public class PicaConversionService {
     private static final String RECORD_SEPARATOR = "\u001D\n"; // ASCII 29 (GS - Group Separator) + Newline - Separates records
     private static final String PICA_XML_NS = "info:srw/schema/5/picaXML-v1.0";
 
-    public void convertPicaFile(Path inputPath, Path outputPath) throws IOException, XMLStreamException, TransformerException {
+    public void convertPicaFile(Path inputPath, Path outputPath)
+        throws IOException, XMLStreamException, TransformerException {
         if (!Files.exists(inputPath) || !Files.isReadable(inputPath)) {
             throw new FileNotFoundException("Input file not found or not readable: " + inputPath);
         }
@@ -124,7 +125,8 @@ public class PicaConversionService {
                         String restOfField = fieldData.substring(4);
 
                         // Check for occurrence (e.g., "/01")
-                        if (restOfField.startsWith("/") && restOfField.length() >= 4 && Character.isDigit(restOfField.charAt(1)) && Character.isDigit(restOfField.charAt(2))) {
+                        if (restOfField.startsWith("/") && restOfField.length() >= 4
+                            && Character.isDigit(restOfField.charAt(1)) && Character.isDigit(restOfField.charAt(2))) {
                             // Check for space after occurrence
                             if (restOfField.length() > 3 && Character.isWhitespace(restOfField.charAt(3))) {
                                 tag = potentialTag;
@@ -151,8 +153,10 @@ public class PicaConversionService {
                         // Split value part into subfields using SUBFIELD_SEPARATOR (\u001F)
                         // Ensure valuePart is not null before splitting
                         if (valuePart == null) {
-                             System.err.println("Warning: Record #" + recordNumber + ": Parsed field successfully but valuePart is unexpectedly null. FieldData: '" + fieldData + "'"); // Line number removed
-                             valuePart = ""; // Avoid NullPointerException, treat as empty value
+                            System.err.println("Warning: Record #" + recordNumber
+                                + ": Parsed field successfully but valuePart is unexpectedly null. FieldData: '"
+                                + fieldData + "'"); // Line number removed
+                            valuePart = ""; // Avoid NullPointerException, treat as empty value
                         }
                         // We do NOT trim subfield parts here, as leading/trailing spaces might be significant within values
                         String[] subfieldParts = valuePart.split(String.valueOf(SUBFIELD_SEPARATOR));
@@ -183,14 +187,18 @@ public class PicaConversionService {
                             } else if (!part.isEmpty()) {
                                 // This case might occur if there are consecutive separators, e.g., "\u001F\u001F"
                                 // or if the value part ends with a separator.
-                                System.err.println("Warning: Record #" + recordNumber + ": Encountered unexpected empty subfield part after splitting in value: '" + valuePart + "'"); // Line number removed
+                                System.err.println("Warning: Record #" + recordNumber
+                                    + ": Encountered unexpected empty subfield part after splitting in value: '"
+                                    + valuePart + "'"); // Line number removed
                             }
                             // If part is completely empty (e.g., from splitting ""), do nothing.
                         }
                         currentRecord.addField(field);
                     } else {
                         // Parsing with string manipulation failed
-                        System.err.println("Warning: Record #" + recordNumber + " started with Field Introducer but could not be parsed using string manipulation: '" + fieldData + "'"); // Line number removed
+                        System.err.println("Warning: Record #" + recordNumber
+                            + " started with Field Introducer but could not be parsed using string manipulation: '"
+                            + fieldData + "'"); // Line number removed
                     }
                 } else {
                     // Line does not start with the expected Field Introducer.
@@ -206,7 +214,8 @@ public class PicaConversionService {
                         continue;
                     }
                     // If it's not blank, not a comment, and didn't start with \u001E, it's an error.
-                    System.err.println("Warning: Record #" + recordNumber + " does not start with the PICA Field Introducer (\\u001E): '" + line + "'"); // Line number removed, Log original line
+                    System.err.println("Warning: Record #" + recordNumber
+                        + " does not start with the PICA Field Introducer (\\u001E): '" + line + "'"); // Line number removed, Log original line
                 }
             } // End of loop over lines in record
 
@@ -214,7 +223,8 @@ public class PicaConversionService {
             if (!currentRecord.getFields().isEmpty()) {
                 records.add(currentRecord);
             } else {
-                 System.out.println("Info: Record #" + recordNumber + " resulted in an empty PicaRecord (no valid fields found). Skipping.");
+                System.out.println("Info: Record #" + recordNumber
+                    + " resulted in an empty PicaRecord (no valid fields found). Skipping.");
             }
         } // End of loop over recordBlocks
 
@@ -222,7 +232,8 @@ public class PicaConversionService {
     }
 
     // writePicaXml remains the same, but benefits from correct parsing
-    private void writePicaXml(List<PicaRecord> records, Path outputPath) throws IOException, XMLStreamException, TransformerException {
+    private void writePicaXml(List<PicaRecord> records, Path outputPath)
+        throws IOException, XMLStreamException, TransformerException {
         System.out.println("Generating PICA XML...");
         XMLOutputFactory factory = XMLOutputFactory.newInstance();
         StringWriter stringWriter = new StringWriter();
@@ -266,7 +277,8 @@ public class PicaConversionService {
             try {
                 transformerFactory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
             } catch (TransformerConfigurationException e) {
-                System.err.println("Warning: Could not set secure processing feature for TransformerFactory: " + e.getMessage());
+                System.err.println(
+                    "Warning: Could not set secure processing feature for TransformerFactory: " + e.getMessage());
             }
 
             Transformer transformer = transformerFactory.newTransformer();
@@ -275,7 +287,9 @@ public class PicaConversionService {
             transformer.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
 
             Source xmlInput = new StreamSource(new StringReader(stringWriter.toString()));
-            Result xmlOutput = new StreamResult(new OutputStreamWriter(new BufferedOutputStream(Files.newOutputStream(outputPath)), StandardCharsets.UTF_8));
+            Result xmlOutput =
+                new StreamResult(new OutputStreamWriter(new BufferedOutputStream(Files.newOutputStream(outputPath)),
+                    StandardCharsets.UTF_8));
 
             transformer.transform(xmlInput, xmlOutput);
 

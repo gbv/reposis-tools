@@ -2,7 +2,6 @@ package de.vzg.reposis.tools.sru;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.hc.client5.http.classic.methods.HttpGet;

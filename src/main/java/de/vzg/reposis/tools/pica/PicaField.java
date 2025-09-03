@@ -33,10 +33,13 @@ public class PicaField {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
         PicaField picaField = (PicaField) o;
-        return Objects.equals(tag, picaField.tag) && Objects.equals(occurrence, picaField.occurrence) && Objects.equals(subfields, picaField.subfields);
+        return Objects.equals(tag, picaField.tag) && Objects.equals(occurrence, picaField.occurrence)
+            && Objects.equals(subfields, picaField.subfields);
     }
 
     @Override
@@ -47,9 +50,9 @@ public class PicaField {
     @Override
     public String toString() {
         return "PicaField{" +
-               "tag='" + tag + '\'' +
-               ", occurrence='" + occurrence + '\'' +
-               ", subfields=" + subfields +
-               '}';
+            "tag='" + tag + '\'' +
+            ", occurrence='" + occurrence + '\'' +
+            ", subfields=" + subfields +
+            '}';
     }
 }

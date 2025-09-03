@@ -22,7 +22,8 @@ public final class PicaUtils {
     // XPath expression for JDOM
     private static final XPathFactory XPATH_FACTORY = XPathFactory.instance();
     private static final XPathExpression<Element> PPN_XPATH = XPATH_FACTORY.compile(
-            "pica:datafield[@tag='" + PPN_TAG + "']/pica:subfield[@code='" + PPN_CODE + "']", Filters.element(), null, PICA_XML_NS);
+        "pica:datafield[@tag='" + PPN_TAG + "']/pica:subfield[@code='" + PPN_CODE + "']", Filters.element(), null,
+        PICA_XML_NS);
 
     /**
      * Private constructor to prevent instantiation.

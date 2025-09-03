@@ -21,8 +21,10 @@ public class PicaSubfield {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
         PicaSubfield that = (PicaSubfield) o;
         return code == that.code && Objects.equals(value, that.value);
     }
@@ -35,8 +37,8 @@ public class PicaSubfield {
     @Override
     public String toString() {
         return "PicaSubfield{" +
-               "code=" + code +
-               ", value='" + value + '\'' +
-               '}';
+            "code=" + code +
+            ", value='" + value + '\'' +
+            '}';
     }
 }

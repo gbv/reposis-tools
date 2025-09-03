@@ -24,7 +24,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import javax.swing.text.AbstractDocument;
 import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import javax.xml.transform.Transformer;
@@ -58,27 +57,24 @@ import de.vzg.reposis.tools.pica.PicaUtils;
 public class PicaMyCoReConversionService {
 
     private static final Logger log = LoggerFactory.getLogger(PicaMyCoReConversionService.class);
-
-    private final MyCoReObjectService myCoReObjectService;
-
     private static final Namespace PICA_XML_NS = Namespace.getNamespace("pica", "info:srw/schema/5/picaXML-v1.0");
     private static final String XSLT_PARAM_OBJECT_ID = "ObjectID"; // Assumed parameter name
     private static final Namespace TEMP_NS = Namespace.getNamespace("temp", "urn:temp-linking");
     private static final Namespace XLINK_NS = Namespace.getNamespace("xlink", "http://www.w3.org/1999/xlink");
     private static final Namespace MODS_NS = Namespace.getNamespace("mods", "http://www.loc.gov/mods/v3");
-
     private static final int LOG_INTERVAL = 1000; // Log progress every 1000 records
-
     // XPath expressions for JDOM
     private static final XPathFactory XPATH_FACTORY = XPathFactory.instance();
     private static final XPathExpression<Element> PICA_RECORDS_XPATH = XPATH_FACTORY.compile(
-            "//pica:record", Filters.element(), null, PICA_XML_NS);
+        "//pica:record", Filters.element(), null, PICA_XML_NS);
     // XPath to find relatedItems needing linking in Pass 2
     private static final XPathExpression<Element> RELATED_ITEM_LINK_XPATH = XPATH_FACTORY.compile(
-            "//mods:mods/mods:relatedItem[@temp:relatedPPN or @temp:relatedISBN or @temp:relatedISSN]", Filters.element(), null, MODS_NS, TEMP_NS);
+        "//mods:mods/mods:relatedItem[@temp:relatedPPN or @temp:relatedISBN or @temp:relatedISSN]", Filters.element(),
+        null, MODS_NS, TEMP_NS);
     // XPath to find the mods:mods element within a MyCoRe object document
     private static final XPathExpression<Element> MYCORE_MODS_XPATH = XPATH_FACTORY.compile(
-            "/mycoreobject/metadata/def.modsContainer/modsContainer/mods:mods", Filters.element(), null, MODS_NS);
+        "/mycoreobject/metadata/def.modsContainer/modsContainer/mods:mods", Filters.element(), null, MODS_NS);
+    private final MyCoReObjectService myCoReObjectService;
 
     @Autowired
     public PicaMyCoReConversionService(MyCoReObjectService myCoReObjectService) {
@@ -135,12 +131,11 @@ public class PicaMyCoReConversionService {
             } else {
                 log.warn("Record found without a valid PPN. Skipping.");
                 // Log the skipped record XML for debugging
-                 XMLOutputter skippedRecordOutputter = new XMLOutputter(Format.getCompactFormat());
-                 log.debug("Skipped record XML: {}", skippedRecordOutputter.outputString(record));
+                XMLOutputter skippedRecordOutputter = new XMLOutputter(Format.getCompactFormat());
+                log.debug("Skipped record XML: {}", skippedRecordOutputter.outputString(record));
             }
         }
         log.info("Created map with {} unique PPNs.", ppnToRecordMap.size());
-
 
         // 6. Prepare XSLT Transformer
         // Explicitly request the Saxon-HE TransformerFactory implementation
@@ -151,7 +146,9 @@ public class PicaMyCoReConversionService {
             transformerFactory = TransformerFactory.newInstance(saxonFactoryClass, null);
             log.info("Using Saxon-HE TransformerFactory: {}", saxonFactoryClass);
         } catch (TransformerFactoryConfigurationError e) {
-            log.warn("Could not instantiate specific Saxon-HE TransformerFactory ('{}'). Falling back to default JAXP lookup. Error: {}", saxonFactoryClass, e.getMessage());
+            log.warn(
+                "Could not instantiate specific Saxon-HE TransformerFactory ('{}'). Falling back to default JAXP lookup. Error: {}",
+                saxonFactoryClass, e.getMessage());
             // Fallback to default mechanism if Saxon is not found
             transformerFactory = TransformerFactory.newInstance();
         }
@@ -191,13 +188,15 @@ public class PicaMyCoReConversionService {
             String mycoreId;
             if (idMapper.containsKey(ppnKey)) {
                 mycoreId = idMapper.getProperty(ppnKey);
-                log.debug("Record #{}: Found existing mapping PPN {} (Key: {}) -> MyCoRe ID {}", recordCount, ppn, ppnKey, mycoreId);
+                log.debug("Record #{}: Found existing mapping PPN {} (Key: {}) -> MyCoRe ID {}", recordCount, ppn,
+                    ppnKey, mycoreId);
             } else {
                 mycoreId = idGenerator.generateNextId();
                 idMapper.setProperty(ppnKey, mycoreId); // Use prefixed key
                 mapperChanged = true;
                 newIdsGenerated++;
-                log.info("Record #{}: Generated new mapping PPN {} (Key: {}) -> MyCoRe ID {}", recordCount, ppn, ppnKey, mycoreId);
+                log.info("Record #{}: Generated new mapping PPN {} (Key: {}) -> MyCoRe ID {}", recordCount, ppn, ppnKey,
+                    mycoreId);
             }
 
             // Perform XSLT Transformation
@@ -210,21 +209,21 @@ public class PicaMyCoReConversionService {
 
             // Capture XSLT result to a StringWriter
             StringWriter modsOutputWriter = new StringWriter();
-                Result modsResult = new StreamResult(modsOutputWriter);
-                transformer.transform(xmlSource, modsResult);
-                String modsXml = modsOutputWriter.toString();
+            Result modsResult = new StreamResult(modsOutputWriter);
+            transformer.transform(xmlSource, modsResult);
+            String modsXml = modsOutputWriter.toString();
 
-                // Wrap the MODS XML in a MyCoRe object frame using the injected service
-                // Using "published" as the default status, this could be made configurable
-                Document mycoreDocument = myCoReObjectService.wrapInMyCoReFrame(modsXml, mycoreId, "published");
+            // Wrap the MODS XML in a MyCoRe object frame using the injected service
+            // Using "published" as the default status, this could be made configurable
+            Document mycoreDocument = myCoReObjectService.wrapInMyCoReFrame(modsXml, mycoreId, "published");
 
-                // Store the generated document in the map instead of writing to file
-                generatedObjects.put(mycoreId, mycoreDocument);
-                log.trace("Pass 1: Stored initial object for {}", mycoreId);
+            // Store the generated document in the map instead of writing to file
+            generatedObjects.put(mycoreId, mycoreDocument);
+            log.trace("Pass 1: Stored initial object for {}", mycoreId);
 
-                // Transformer parameter should be cleared/reset if the instance is reused heavily,
-                // but creating a new one per record or clearing is safer.
-                transformer.clearParameters();
+            // Transformer parameter should be cleared/reset if the instance is reused heavily,
+            // but creating a new one per record or clearing is safer.
+            transformer.clearParameters();
 
         } // End of Pass 1 loop
         log.info("Pass 1 finished. Generated {} initial objects.", generatedObjects.size());
@@ -244,11 +243,12 @@ public class PicaMyCoReConversionService {
 
             for (Element relatedItem : itemsToLink) {
                 String matchingAttribute = Stream.of("relatedPPN", "relatedISBN", "relatedISSN")
-                        .filter(attr -> relatedItem.getAttribute(attr, TEMP_NS) != null)
-                        .findFirst()
-                        .orElse(null);
+                    .filter(attr -> relatedItem.getAttribute(attr, TEMP_NS) != null)
+                    .findFirst()
+                    .orElse(null);
 
-                if (matchingAttribute == null) continue;
+                if (matchingAttribute == null)
+                    continue;
                 // Get the temporary attribute (e.g., relatedPPN)
                 Attribute tempAttr = relatedItem.getAttribute(matchingAttribute, TEMP_NS);
                 relatedItem.removeNamespaceDeclaration(TEMP_NS);
@@ -294,7 +294,8 @@ public class PicaMyCoReConversionService {
                         Element relatedModsElement = MYCORE_MODS_XPATH.evaluateFirst(relatedDocument);
                         if (relatedModsElement != null) {
                             // Clone and add the related mods:mods to the current relatedItem
-                            relatedModsElement.getContent().stream().map(Content::clone).forEach(relatedItem::addContent);
+                            relatedModsElement.getContent().stream().map(Content::clone)
+                                .forEach(relatedItem::addContent);
                             log.trace("Pass 2: Embedded related mods from {} into {}", linkedMyCoReID.get(),
                                 currentMyCoReId);
                             linkedItemsCount++;
@@ -312,9 +313,10 @@ public class PicaMyCoReConversionService {
 
             // Write the final document (potentially modified in Pass 2) to the output directory
             Path outputPath = outputDir.resolve(currentMyCoReId + ".xml");
-            try (OutputStreamWriter fileWriter = new OutputStreamWriter(new BufferedOutputStream(Files.newOutputStream(outputPath)), StandardCharsets.UTF_8)) {
+            try (OutputStreamWriter fileWriter = new OutputStreamWriter(
+                new BufferedOutputStream(Files.newOutputStream(outputPath)), StandardCharsets.UTF_8)) {
                 finalOutputter.output(currentDocument, fileWriter);
-                if(objectModifiedInPass2) {
+                if (objectModifiedInPass2) {
                     log.debug("Pass 2: Wrote final linked object to {}", outputPath);
                 } else {
                     log.trace("Pass 2: Wrote final object (no links added) to {}", outputPath);
@@ -355,7 +357,8 @@ public class PicaMyCoReConversionService {
         if (idMapperPath.getParent() != null) {
             Files.createDirectories(idMapperPath.getParent());
         }
-        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(idMapperPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING))) {
+        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(idMapperPath, StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING))) {
             idMapper.store(os, "Identifier (isbn:..., issn:..., ppn:...) to MyCoRe ID Mapping");
         }
         log.debug("ID mapper saved successfully.");
@@ -371,9 +374,9 @@ public class PicaMyCoReConversionService {
         return new StreamSource(xsltStream);
     }
 
-     /**
-      * Helper class to manage MyCoRe ID generation based on a template and existing IDs.
-      */
+    /**
+     * Helper class to manage MyCoRe ID generation based on a template and existing IDs.
+     */
     private static class IdGenerator {
         private final String prefix;
         private final String format;
@@ -384,7 +387,8 @@ public class PicaMyCoReConversionService {
             // Regex to extract prefix and number format (e.g., "artus_mods_00000000")
             Matcher matcher = Pattern.compile("^(.*?)(\\d+)$").matcher(idBase);
             if (!matcher.matches()) {
-                throw new IllegalArgumentException("Invalid idBase format. Expected format like 'prefix_NNN'. Got: " + idBase);
+                throw new IllegalArgumentException(
+                    "Invalid idBase format. Expected format like 'prefix_NNN'. Got: " + idBase);
             }
             this.prefix = matcher.group(1);
             String numberPart = matcher.group(2);
@@ -398,18 +402,19 @@ public class PicaMyCoReConversionService {
             long maxExistingNumber = findMaxExistingNumber(idMapper);
 
             this.counter = new AtomicLong(Math.max(initialBaseNumber, maxExistingNumber));
-            log.info("ID Generator initialized. Prefix='{}', Format='{}', Next ID number={}", prefix, format, counter.get() + 1);
+            log.info("ID Generator initialized. Prefix='{}', Format='{}', Next ID number={}", prefix, format,
+                counter.get() + 1);
         }
 
         private long findMaxExistingNumber(Properties idMapper) {
             return idMapper.stringPropertyNames().stream() // Stream PPNs
-                    .map(idMapper::getProperty) // Map to MyCoRe IDs
-                    .map(idPattern::matcher) // Match against the ID pattern
-                    .filter(Matcher::matches) // Keep only matching IDs
-                    .map(m -> m.group(1)) // Extract the number part string
-                    .mapToLong(Long::parseLong) // Parse to long
-                    .max() // Find the maximum
-                    .orElse(-1L); // Default if no matching IDs found
+                .map(idMapper::getProperty) // Map to MyCoRe IDs
+                .map(idPattern::matcher) // Match against the ID pattern
+                .filter(Matcher::matches) // Keep only matching IDs
+                .map(m -> m.group(1)) // Extract the number part string
+                .mapToLong(Long::parseLong) // Parse to long
+                .max() // Find the maximum
+                .orElse(-1L); // Default if no matching IDs found
         }
 
         String generateNextId() {
