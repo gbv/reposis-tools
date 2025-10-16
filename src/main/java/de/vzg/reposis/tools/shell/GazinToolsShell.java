@@ -19,21 +19,20 @@ import de.vzg.reposis.tools.gazin.GazinMetadata;
 import de.vzg.reposis.tools.gazin.GazinService;
 import de.vzg.reposis.tools.mycore.MyCoReObjectService;
 import de.vzg.reposis.tools.mycore.MyCoReRestService;
-import de.vzg.reposis.tools.youtube.YTDLPWrapper;
 
 @Command(command = "gazin-tools")
 public class GazinToolsShell {
 
-    private final MyCoReObjectService objectService;
+  private static final int ALIAS_MAX_LENGTH = 100;
+
+  private final MyCoReObjectService objectService;
     private final MyCoReRestService restService;
     private final GazinService gazinService;
-    private final YTDLPWrapper ytdlpWrapper;
 
     public GazinToolsShell(MyCoReObjectService objectService, GazinService gazinService,
-        YTDLPWrapper ytdlpWrapper, MyCoReRestService restService) {
+        MyCoReRestService restService) {
         this.objectService = objectService;
         this.gazinService = gazinService;
-        this.ytdlpWrapper = ytdlpWrapper;
         this.restService = restService;
     }
 
@@ -44,8 +43,7 @@ public class GazinToolsShell {
             "parent-mycore-id" }, required = true) String parentMyCoReId,
         @Option(shortNames = { 'r' }, longNames = { "repository" }, required = true) String repository,
         @Option(shortNames = { 'u' }, longNames = { "user" }, required = true) String user,
-        @Option(shortNames = { 'p' }, longNames = "password", required = true) String password,
-        @Option(shortNames = { 'c' }, longNames = "cookies", required = false) String cookies) {
+        @Option(shortNames = { 'p' }, longNames = "password", required = true) String password) {
         // Stellen wir sicher, dass wir die türkische und kurdische Dokument-Variante haben
         String trDocPath = ensureTurkishDocPath(docFilePath);
         String kurDocPath = ensureKurdishDocPath(docFilePath);
@@ -68,17 +66,11 @@ public class GazinToolsShell {
 
         List<String> files = new ArrayList<String>();
         String source = metadataForAudio.getSource();
-        String outputFile = null;
+        String youtubeUrl = null;
 
         if (source.startsWith("http://youtube") || source.startsWith("https://youtube") ||
             source.startsWith("http://www.youtube") || source.startsWith("https://www.youtube")) {
-            // youtube
-            System.out.println("Downloading audio from youtube: " + source);
-            String[] split = docFilePath.split("/");
-            String lastPart = split[split.length - 1].replace(".docx", ".mp3");
-
-            outputFile = ytdlpWrapper.downloadAudio(source, lastPart, cookies);
-            files.add(outputFile);
+            youtubeUrl = source;
         } else if (source.startsWith("http://") || source.startsWith("https://")) {
             System.err.println(
                 "Currently only local files and youtube are supported as source audio file. Found: "
@@ -107,6 +99,10 @@ public class GazinToolsShell {
                 gazinService.setKurdishTitleOnly(mycoreObject, kurdishTitle);
             }
 
+            if(youtubeUrl != null) {
+              objectService.setModsUrl(mycoreObject, youtubeUrl);
+            }
+
             // Alias setzen basierend auf dem kurdischen Titel
             if (kurdishTitle != null) {
                 XPathExpression<Element> aliasExpr = XPathFactory.instance()
@@ -117,16 +113,21 @@ public class GazinToolsShell {
                         MyCoReObjectService.XLINK_NAMESPACE);
                 Element aliasElement = aliasExpr.evaluateFirst(mycoreObject);
                 if (aliasElement != null) {
-                    String normalizedTitleFirstWord = kurdishTitle.trim().split("\\s+", 2)[0]
-                        .replaceAll("[^\\p{L}\\p{N}]", "")
-                        .toLowerCase();
-                    aliasElement.setText(normalizedTitleFirstWord);
+                    String alias = kurdishTitle.trim()
+                        .replaceAll("[^\\p{L}\\p{N}\\s]", "")
+                        .replaceAll("\\s+", "_");
+
+                    alias = alias.length() > ALIAS_MAX_LENGTH ? alias.substring(0, ALIAS_MAX_LENGTH) : alias;
+
+                    aliasElement.setText(alias);
                 } else {
                     throw new RuntimeException("Alias element not found in template");
                 }
             } else {
                 throw new RuntimeException("Kurdish title is required in Gazin metadata");
             }
+
+            objectService.sortMODSInMyCoreObject(mycoreObject);
 
             String mycoreID = restService.createObject(repository, token, mycoreObject);
             String derivateID = restService.createDerivate(repository, token, mycoreID);
@@ -138,14 +139,6 @@ public class GazinToolsShell {
             }
         } catch (IOException | URISyntaxException e) {
             throw new RuntimeException(e);
-        }
-
-        if (outputFile != null) {
-            try {
-                Files.deleteIfExists(Paths.get(outputFile));
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
         }
     }
 

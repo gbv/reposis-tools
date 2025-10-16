@@ -24,7 +24,7 @@
           <mods:name type="personal" xlink:type="simple">
             <mods:displayForm>Dengbêj Gazîn</mods:displayForm>
             <mods:role>
-              <mods:roleTerm authority="marcrelator" type="code">art</mods:roleTerm>
+              <mods:roleTerm authority="marcrelator" type="code">prf</mods:roleTerm>
             </mods:role>
             <mods:namePart type="given">Dengbêj</mods:namePart>
             <mods:namePart type="family">Gazîn</mods:namePart>

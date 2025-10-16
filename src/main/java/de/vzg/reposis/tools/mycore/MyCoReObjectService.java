@@ -306,6 +306,33 @@ public class MyCoReObjectService {
         }
     }
 
+    public void setModsUrl(Document mycoreObject, String youtubeUrl) {
+        XPathExpression<Element> modsExpression = XPathFactory.instance()
+            .compile(
+                "/mycoreobject/metadata/def.modsContainer/modsContainer/mods:mods",
+                org.jdom2.filter.Filters.element(),
+                null,
+                MyCoReObjectService.MODS_NAMESPACE,
+                MyCoReObjectService.XLINK_NAMESPACE);
+
+        Element modsElement = modsExpression.evaluateFirst(mycoreObject);
+
+        if (modsElement != null) {
+            // check if mods:location exists
+            Element locationElement = modsElement.getChild("location", MyCoReObjectService.MODS_NAMESPACE);
+            if (locationElement == null) {
+                locationElement = new Element("location", MyCoReObjectService.MODS_NAMESPACE);
+                modsElement.addContent(locationElement);
+            }
+
+            Element urlElement = new Element("url", MyCoReObjectService.MODS_NAMESPACE);
+            urlElement.setText(youtubeUrl);
+            locationElement.addContent(urlElement);
+        } else {
+            throw new RuntimeException("MODS element not found in template");
+        }
+    }
+
     public void sortMODSElement(Element mods) {
         // Use instance method reference or lambda if compare becomes non-static
         // Since compare uses static getPos which uses static ORDER_LIST, it can remain static

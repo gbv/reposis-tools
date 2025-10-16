@@ -1,8 +1,13 @@
 package de.vzg.reposis.tools.gazin;
 
+import static java.util.regex.Pattern.*;
+import static java.util.regex.Pattern.quote;
+
 import java.io.FileInputStream;
 import java.io.InputStream;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.sax.ToXMLContentHandler;
@@ -31,14 +36,17 @@ public class GazinService {
     }
 
     public GazinMetadata parseGazinMetadata(String xmlText) {
-
         GazinMetadataBuilder builder = GazinMetadata.builder();
 
         builder.file(extractField(xmlText, "file"));
         builder.source(extractField(xmlText, "source audio file"));
         builder.performer(extractField(xmlText, "performer"));
         builder.author_composer(extractField(xmlText, "author-composer"));
-        builder.title(extractField(xmlText, "title"));
+        String title = extractField(xmlText, "title");
+        if (title != null) {
+            title = title.replace("<i>", "").replace("</i>", "");
+            builder.title(title);
+        }
         builder.genre(extractField(xmlText, "genre"));
         builder.year(extractField(xmlText, "year of recording"));
         builder.kurdish_transcription(extractField(xmlText, "Kurdish transcription"));
@@ -49,10 +57,9 @@ public class GazinService {
     }
 
     private String extractField(String text, String fieldName) {
-        String pattern = "<p>@" + java.util.regex.Pattern.quote(fieldName) + ":\\s*[\\u00A0]*(.*?)</p>";
-        java.util.regex.Pattern regex = java.util.regex.Pattern.compile(pattern,
-            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
-        java.util.regex.Matcher matcher = regex.matcher(text);
+        String pattern = "<p>@" + quote(fieldName) + ":\\s*[\\u00A0]*(.*?)</p>";
+        Pattern regex = compile(pattern, CASE_INSENSITIVE | DOTALL);
+        Matcher matcher = regex.matcher(text);
         if (matcher.find()) {
             return matcher.group(1).trim();
         }

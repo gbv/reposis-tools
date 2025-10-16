@@ -8,7 +8,6 @@ PARENT="repper_mods_00000950"
 REMOTE="https://reposis-test.gbv.de/repper/"
 USER=""
 PASS=""
-COOKIES=""
 
 STARTFILE="$1"
 SKIP=true
@@ -19,7 +18,7 @@ for DATEI in "$ORDNER"/*_KUR.docx; do
   if [ -z "$STARTFILE" ] || [ "$SKIP" = false ] || [ "$BASENAME" = "$STARTFILE" ]; then
     SKIP=false
     echo "Verarbeite: $DATEI"
-    if ! java -jar "$JAR" gazin-tools create-document --doc-file "$DATEI" -P "$PARENT" -r "$REMOTE" -u "$USER" -p "$PASS" -c "$COOKIES"; then
+    if ! java -jar "$JAR" gazin-tools create-document --doc-file "$DATEI" -P "$PARENT" -r "$REMOTE" -u "$USER" -p "$PASS"; then
       echo "Fehler bei $DATEI"
       # Finde die nächste Datei
       NEXTFILE=""
