@@ -12,13 +12,14 @@ import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.xpath.XPathExpression;
 import org.jdom2.xpath.XPathFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.shell.command.annotation.Command;
 import org.springframework.shell.command.annotation.Option;
 
 import de.vzg.reposis.tools.gazin.GazinMetadata;
 import de.vzg.reposis.tools.gazin.GazinService;
 import de.vzg.reposis.tools.mycore.MyCoReObjectService;
-import de.vzg.reposis.tools.mycore.MyCoReRestService;
+import de.vzg.reposis.tools.mycore.MyCoReRestClient;
 
 @Command(command = "gazin-tools")
 public class GazinToolsShell {
@@ -26,11 +27,14 @@ public class GazinToolsShell {
   private static final int ALIAS_MAX_LENGTH = 100;
 
   private final MyCoReObjectService objectService;
-    private final MyCoReRestService restService;
+    private final MyCoReRestClient restService;
     private final GazinService gazinService;
 
-    public GazinToolsShell(MyCoReObjectService objectService, GazinService gazinService,
-        MyCoReRestService restService) {
+    public GazinToolsShell(
+            MyCoReObjectService objectService,
+            GazinService gazinService,
+            @Qualifier("v1Service") MyCoReRestClient restService
+    ) {
         this.objectService = objectService;
         this.gazinService = gazinService;
         this.restService = restService;

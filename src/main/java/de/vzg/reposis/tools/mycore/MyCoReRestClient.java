@@ -21,18 +21,29 @@ import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.logging.log4j.LogManager;
 import org.jdom2.Document;
+import org.jdom2.input.SAXBuilder;
 import org.jdom2.output.Format;
 import org.jdom2.output.XMLOutputter;
-import org.springframework.stereotype.Service;
 
 import com.google.gson.Gson;
 
-@Service
-public class MyCoReRestService {
+
+public class MyCoReRestClient {
+
+    private final String OBJECT_API_PATH;
+    private final String AUTH_API_PATH;
 
     public static final String USER_AGENT = "reposis-tools/1.0";
-    private static final String OBJECT_API_PATH = "api/v1/objects";
-    private static final String AUTH_API_PATH = "api/v1/auth/login";
+
+    protected MyCoReRestClient(String version) {
+        if ("v1".equalsIgnoreCase(version)) {
+            this.OBJECT_API_PATH = "api/v1/objects";
+            this.AUTH_API_PATH = "api/v1/auth/login";
+        } else {
+            this.OBJECT_API_PATH = "api/v2/objects";
+            this.AUTH_API_PATH = "api/v2/auth/login";
+        }
+    }
 
     public String appendSlashIfNotPresent(String urlToInstance) {
         if (!urlToInstance.endsWith("/")) {
@@ -157,6 +168,31 @@ public class MyCoReRestService {
         throw new IOException(
             "Error while ingesting File. " + execute.getCode() + " - " + execute
                 .getReasonPhrase());
+    }
+
+
+    public Document getObject(String repo, String auth, String objectId)
+            throws IOException, URISyntaxException {
+
+        String uriString = appendSlashIfNotPresent(repo)
+                + "api/v2/objects/" + objectId;
+
+        HttpClient httpClient = HttpClientBuilder.create().build();
+        HttpGet get = new HttpGet(new URI(uriString));
+        get.setHeader("User-Agent", USER_AGENT);
+        get.setHeader("Authorization", auth);
+
+        return httpClient.execute(get, response -> {
+            int status = response.getCode();
+            if (status != 200) {
+                throw new IOException("GET object failed: HTTP " + status);
+            }
+            try (InputStream is = response.getEntity().getContent()) {
+                return new SAXBuilder().build(is);
+            } catch (Exception e) {
+                throw new IOException("Failed to parse XML for " + objectId, e);
+            }
+        });
     }
 
 }
