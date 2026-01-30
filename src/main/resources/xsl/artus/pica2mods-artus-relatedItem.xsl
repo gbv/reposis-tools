@@ -5,42 +5,121 @@
                 xmlns:p="info:srw/schema/5/picaXML-v1.0"
                 xmlns:mods="http://www.loc.gov/mods/v3"
                 xmlns:xlink="http://www.w3.org/1999/xlink"
-                xmlns:temp="urn:temp-linking"
-                exclude-result-prefixes="mods pica2mods p xlink temp">
+                exclude-result-prefixes="mods pica2mods p xlink">
 
     <xsl:param name="MCR.PICA2MODS.DATABASE" select="'k10plus'" />
 
-    <xsl:template name="modsRelatedItem">
-        <xsl:apply-templates mode="issnLink"
-                             select="./p:datafield[@tag='039B' and count(./p:subfield[@code='i'] ='Enthalten in')&gt;0 and count(./p:subfield[@code='C'] = 'ISSN')&gt;0]"/>
-        <xsl:apply-templates mode="isbnLink"
-                             select="./p:datafield[@tag='039B' and count(./p:subfield[@code='i'] ='Enthalten in')&gt;0 and count(./p:subfield[@code='C'] = 'ISBN')&gt;0]"/>
-        <xsl:apply-templates mode="rezensionLink"
-                             select="./p:datafield[@tag='039B' and count(./p:subfield[@code='i'] ='Rezension von')&gt;0]"/>
-    </xsl:template>
+  <xsl:template name="modsRelatedItem">
+    <xsl:for-each
+      select="p:datafield[@tag='039B']
+              [p:subfield[@code='t']
+               and not(matches(normalize-space(p:subfield[@code='t']),'^(-&gt;|->$)$'))]">
+      <xsl:variable name="rtype"
+                    select="
+          if (p:subfield[@code='i'][contains(., 'Rezension von')]) then 'reviewOf'
+          else if (p:subfield[@code='i'][contains(., 'Enthalten in')]) then 'host'
+          else 'references'
+        "/>
+      <mods:relatedItem type="{$rtype}">
+        <mods:titleInfo>
+          <mods:title>
+            <xsl:value-of
+              select="normalize-space((p:subfield[@code='t'][1],
+                                        p:subfield[@code='i'][1])[1])"/>
+          </mods:title>
+        </mods:titleInfo>
 
-    <xsl:template match="p:datafield" mode="issnLink">
-        <xsl:variable name="issn"
-                      select="./p:subfield[@code='C' and text() = 'ISSN']/following-sibling::p:subfield[@code='6'][1]/text()"/>
-        <xsl:if test="string-length($issn) &gt; 0">
-            <mods:relatedItem type="host" temp:relatedISSN="{$issn}"/>
-        </xsl:if>
-    </xsl:template>
+        <xsl:call-template name="addOriginInfo">
+          <xsl:with-param name="df" select="."/>
+        </xsl:call-template>
 
-    <xsl:template match="p:datafield" mode="isbnLink">
-        <xsl:variable name="isbn"
-                      select="./p:subfield[@code='C' and text() = 'ISBN']/following-sibling::p:subfield[@code='6'][1]/text()"/>
-        <xsl:if test="string-length($isbn) &gt; 0">
-            <mods:relatedItem type="host" xlink:type="simple" temp:relatedISBN="{$isbn}"/>
-        </xsl:if>
-    </xsl:template>
+        <xsl:call-template name="addRelatedIdentifiers">
+          <xsl:with-param name="df" select="."/>
+        </xsl:call-template>
 
-    <xsl:template match="p:datafield" mode="rezensionLink">
-        <xsl:variable name="rezensionPPN" select="./p:subfield[@code='9']/text()"/>
-        <xsl:if test="string-length($rezensionPPN) &gt; 0">
-            <mods:relatedItem type="reviewOf" temp:relatedPPN="{$rezensionPPN}"/>
+      </mods:relatedItem>
+    </xsl:for-each>
+
+    <xsl:for-each select="p:datafield[@tag='036E'][p:subfield[@code='a']]">
+      <mods:relatedItem type="series">
+        <mods:titleInfo>
+          <mods:title>
+            <xsl:value-of select="normalize-space(p:subfield[@code='a'][1])"/>
+          </mods:title>
+        </mods:titleInfo>
+
+        <xsl:if test="p:subfield[@code='l']">
+          <mods:part>
+            <mods:detail type="volume">
+              <mods:number>
+                <xsl:value-of select="normalize-space(p:subfield[@code='l'][1])"/>
+              </mods:number>
+            </mods:detail>
+          </mods:part>
         </xsl:if>
-    </xsl:template>
+      </mods:relatedItem>
+    </xsl:for-each>
+
+  </xsl:template>
+
+
+  <xsl:template name="addOriginInfo">
+    <xsl:param name="df"/>
+
+    <xsl:if test="$df/p:subfield[@code=('d','e','f')]">
+      <mods:originInfo>
+
+        <xsl:if test="$df/p:subfield[@code='d']">
+          <mods:place>
+            <mods:placeTerm type="text">
+              <xsl:value-of select="normalize-space($df/p:subfield[@code='d'][1])"/>
+            </mods:placeTerm>
+          </mods:place>
+        </xsl:if>
+
+        <xsl:if test="$df/p:subfield[@code='e']">
+          <mods:publisher>
+            <xsl:value-of select="normalize-space($df/p:subfield[@code='e'][1])"/>
+          </mods:publisher>
+        </xsl:if>
+
+        <xsl:if test="$df/p:subfield[@code='f']">
+          <mods:dateIssued>
+            <xsl:value-of select="normalize-space($df/p:subfield[@code='f'][1])"/>
+          </mods:dateIssued>
+        </xsl:if>
+
+      </mods:originInfo>
+    </xsl:if>
+  </xsl:template>
+
+  <!-- ========================================================= -->
+  <!-- Identifier für relatedItem                                -->
+  <!-- ========================================================= -->
+  <xsl:template name="addRelatedIdentifiers">
+    <xsl:param name="df"/>
+
+    <xsl:for-each
+      select="$df/p:subfield[@code='C']
+              [following-sibling::p:subfield[@code='6']]">
+      <mods:identifier type="{lower-case(normalize-space(.))}">
+        <xsl:value-of
+          select="normalize-space(following-sibling::p:subfield[@code='6'][1])"/>
+      </mods:identifier>
+    </xsl:for-each>
+
+    <xsl:for-each select="$df/p:subfield[@code='9']">
+      <mods:identifier type="ppn">
+        <xsl:value-of select="normalize-space(.)"/>
+      </mods:identifier>
+    </xsl:for-each>
+
+    <xsl:for-each select="$df/p:subfield[@code='2']">
+      <mods:identifier type="isbn">
+        <xsl:value-of select="normalize-space(.)"/>
+      </mods:identifier>
+    </xsl:for-each>
+  </xsl:template>
 
 
 </xsl:stylesheet>
