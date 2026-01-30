@@ -14,8 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-import java.util.List;
-import java.util.Properties;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,6 +30,7 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
+import de.vzg.reposis.tools.mycore.*;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.Namespace;
@@ -44,11 +44,10 @@ import org.mycore.pica2mods.xsl.Pica2ModsXSLTURIResolver;
 import org.mycore.pica2mods.xsl.model.Pica2ModsConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.shell.command.annotation.Command;
 import org.springframework.shell.command.annotation.Option;
 
-import de.vzg.reposis.tools.mycore.MyCoReObjectService;
-import de.vzg.reposis.tools.mycore.PicaMyCoReConversionService;
 import de.vzg.reposis.tools.pica.PicaConversionService;
 import de.vzg.reposis.tools.pica.PicaUtils;
 import de.vzg.reposis.tools.sru.SRUService;
@@ -65,16 +64,22 @@ public class ArtusToolsShell {
     private final PicaMyCoReConversionService picaMyCoReConversionService;
     private final SRUService sruService; // Added
     private final MyCoReObjectService myCoReObjectService; // Added
+    private final MyCoReRestClient myCoReRestClientV2;
+    private final MyCoReObjectRelationService myCoReObjectRelationService;
 
     // Constructor injection for the services
     public ArtusToolsShell(PicaConversionService picaConversionService,
         PicaMyCoReConversionService picaMyCoReConversionService,
         SRUService sruService, // Added
-        MyCoReObjectService myCoReObjectService) { // Added
+        MyCoReObjectService myCoReObjectService,
+        @Qualifier("v2Service") MyCoReRestClient myCoReRestClientV2,
+                           MyCoReObjectRelationService myCoReObjectRelationService) { // Added
         this.picaConversionService = picaConversionService;
         this.picaMyCoReConversionService = picaMyCoReConversionService;
         this.sruService = sruService; // Added
-        this.myCoReObjectService = myCoReObjectService; // Added
+        this.myCoReObjectService = myCoReObjectService;
+        this.myCoReRestClientV2 = myCoReRestClientV2;// Added
+        this.myCoReObjectRelationService = myCoReObjectRelationService;
     }
 
     @Command(command = "convert-import-picaxml", description = "Converts PICA Importformat file to PICA XML.")
@@ -345,6 +350,172 @@ public class ArtusToolsShell {
             log.error("An unexpected error occurred: {}", e.getMessage(), e);
             System.err.println("An unexpected error occurred: " + e.getMessage());
             e.printStackTrace();
+        }
+    }
+
+
+    @Command(
+            command = "generate-related-links",
+            description = "Generates XSLT or text output to link MyCoRe related objects using either Solr/REST or local XML files."
+    )
+    public void generateRelatedLinks(
+            @Option(shortNames = {'m'}, longNames = {"mapping"}, required = true,
+                    description = "Path to the mapping file containing identifiers to process (one per line, optional '=...' suffix).")
+            String mappingPathStr,
+
+            @Option(shortNames = {'o'}, longNames = {"output"}, required = true,
+                    description = "Path to the output file. Determines format by extension: '.xsl' for ready to go XSLT stylesheet," +
+                            " otherwise plain text.")
+            String outputPathStr,
+
+            @Option(longNames = {"mode"}, required = true,
+                    description = "Operation mode: 'server' (uses Solr and REST API) or 'local' (uses XML files from a local directory).")
+            String mode,
+
+            @Option(longNames = {"config"}, required = false,
+                    description = "Path to the configuration file (required in 'server' mode).It should include:" +
+                            "solr.user" +
+                            "solr.password" +
+                            "mycore.repo" +
+                            "mycore.user" +
+                            "mycore.password" +
+                            "solr.select.url")
+            String configPathStr,
+
+            @Option(longNames = {"localPath"}, required = false,
+                    description = "Path to the local directory containing XML files (required in 'local' mode).")
+            String localPathStr)
+{
+    try {
+        List<String> identifiers = Files.readAllLines(Paths.get(mappingPathStr))
+                .stream()
+                .map(String::trim)
+                .filter(s -> !s.isEmpty() && !s.startsWith("#"))
+                .map(s -> s.contains("=") ? s.substring(0, s.indexOf('=')) : s)
+                .toList();
+
+        Map<String, Document> objects = new HashMap<>();
+
+            if ("server".equalsIgnoreCase(mode)) {
+                if (configPathStr == null) {
+                    throw new IllegalArgumentException("Config path is required in server mode.");
+                }
+
+                Properties cfg = new Properties();
+                try (InputStream in = Files.newInputStream(Paths.get(configPathStr))) {
+                    cfg.load(in);
+                }
+                MyCoReRestClient rest = myCoReRestClientV2;
+                String auth = rest.getLoginToken(
+                        cfg.getProperty("mycore.repo"),
+                        cfg.getProperty("mycore.user"),
+                        cfg.getProperty("mycore.password")
+                );
+
+                MyCoReSolrClient solr = new MyCoReSolrClient(
+                        cfg.getProperty("solr.select.url"),
+                        cfg.getProperty("solr.user"),
+                        cfg.getProperty("solr.password")
+                );
+
+                List<String> objectIds = solr.fetchObjectIdsByIdentifiers(identifiers);
+                for (String id : objectIds) {
+                    try {
+                        Document doc = rest.getObject(cfg.getProperty("mycore.repo"), auth, id);
+                        objects.put(id, doc);
+                    } catch (Exception e) {
+                        log.warn("Skipping {} ({})", id, e.getMessage());
+                    }
+                }
+
+            } else if ("local".equalsIgnoreCase(mode)) {
+                if (localPathStr == null) {
+                    throw new IllegalArgumentException("Local path must be provided in local mode.");
+                }
+                try (var paths = Files.list(Paths.get(localPathStr))) {
+                    paths.filter(Files::isRegularFile)
+                            .filter(p -> p.toString().toLowerCase().endsWith(".xml"))
+                            .forEach(p -> {
+                                try {
+                                    Document doc = new org.jdom2.input.SAXBuilder().build(p.toFile());
+                                    String objectId = p.getFileName().toString().replaceFirst("\\.xml$", "");
+                                    objects.put(objectId, doc);
+                                } catch (Exception e) {
+                                    log.warn("Skipping {} ({})", p, e.getMessage());
+                                }
+                            });
+                }
+
+            } else {
+                throw new IllegalArgumentException("Mode must be 'server' or 'local'");
+            }
+
+
+            MyCoReObjectRelationService.SeriesRelations relations =
+                    myCoReObjectRelationService.findRelations(objects, identifiers);
+
+            if (outputPathStr.toLowerCase().endsWith(".xsl")) {
+                MyCoReRelationshipXsltBuilder xslt = new MyCoReRelationshipXsltBuilder();
+                xslt.addIdentityTemplate();
+
+                for (String rawVal : identifiers) {
+                    String val = MyCoReObjectRelationService.normalizeIdentifier(rawVal);
+                    String parent = relations.parents().get(val);
+                    if (parent == null) {
+                        log.warn("No parent for {}", rawVal);
+                        continue;
+                    }
+
+                    List<String> childrenList = relations.children().getOrDefault(val, List.of());
+                    if (childrenList.isEmpty()) {
+                        String line = "Identifier:" + val + " Parent:" + parent + " Child:None";
+                        log.info(line);
+                    } else {
+                        for (String child : childrenList) {
+                            if (!child.equals(parent)) {
+                                xslt.addParentChildLink(parent, child, val, "mods:identifier");
+                                String line = "Identifier:" + val + " Parent:" + parent + " Child:" + child;
+                                log.info(line);
+                            } else {
+                                String line = "Identifier:" + val + " Parent:" + parent + " Child:" + child + " (skipped, child equals parent)";
+                                log.info(line);
+                            }
+                        }
+                    }
+                }
+
+                Files.writeString(Paths.get(outputPathStr), xslt.build(), StandardCharsets.UTF_8);
+                log.info("XSLT written with {} templates", xslt.getTemplateCount());
+
+            } else {
+                List<String> lines = new ArrayList<>();
+                for (String rawVal : identifiers) {
+                    String val = MyCoReObjectRelationService.normalizeIdentifier(rawVal);
+
+                    List<String> parentList = relations.parents().entrySet().stream()
+                            .filter(e -> e.getKey().equals(val))
+                            .map(Map.Entry::getValue)
+                            .toList();
+
+                    String parentStr;
+                    if (parentList.isEmpty()) parentStr = "None";
+                    else if (parentList.size() == 1) parentStr = parentList.get(0);
+                    else parentStr = String.join(", ", parentList) + "!";
+
+                    List<String> childrenList = relations.children().getOrDefault(val, List.of());
+                    String childrenStr = childrenList.isEmpty() ? "None" : String.join(", ", childrenList);
+
+                    String line = "Identifier:" + val + " Parent:" + parentStr + " Child:" + childrenStr;
+                    lines.add(line);
+                    log.info(line);
+                }
+
+                Files.writeString(Paths.get(outputPathStr), String.join("\n", lines), StandardCharsets.UTF_8);
+                log.info("Text file written with {} lines", lines.size());
+            }
+
+        } catch (Exception e) {
+            throw new RuntimeException("Command failed", e);
         }
     }
 
