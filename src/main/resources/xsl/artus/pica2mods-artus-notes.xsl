@@ -51,29 +51,6 @@
       </xsl:choose>
     </xsl:for-each>
 
-    <!-- 037C: Hochschulschriftenvermerk -->
-    <xsl:for-each select="$record/p:datafield[@tag='037C']/p:subfield">
-      <mods:note type="university_thesis_note">
-        <xsl:value-of select="normalize-space(.)"/>
-      </mods:note>
-    </xsl:for-each>
-
-    <!-- 220B: Weitere Anmerkungen -->
-    <xsl:for-each select="$record/p:datafield[@tag='220B']/p:subfield">
-      <xsl:choose>
-        <xsl:when test="starts-with(., 'personal_details:')">
-          <mods:note type="personal_details">
-            <xsl:value-of select="substring-after(., 'personal_details:')"/>
-          </mods:note>
-        </xsl:when>
-        <xsl:when test="starts-with(., 'license_other:')">
-          <mods:note type="license_other">
-            <xsl:value-of select="substring-after(., 'license_other:')"/>
-          </mods:note>
-        </xsl:when>
-      </xsl:choose>
-    </xsl:for-each>
-
   </xsl:template>
 
 </xsl:stylesheet>
