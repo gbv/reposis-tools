@@ -27,6 +27,7 @@
             <mods:roleTerm type="code" authority="marcrelator">
               <xsl:choose>
                 <xsl:when test="normalize-space(.) = 'com'">mdc</xsl:when>
+                <xsl:when test="normalize-space(.) = 'aui'">aut</xsl:when>
                 <xsl:when test="normalize-space(.) = 'waw'">aut</xsl:when>
 
 

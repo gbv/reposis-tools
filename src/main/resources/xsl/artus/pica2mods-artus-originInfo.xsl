@@ -14,14 +14,23 @@
     <mods:originInfo>
       <!-- Prüfen auf 'University' in 033A $n -->
       <xsl:choose>
-        <xsl:when test="$record/p:datafield[@tag='033A']/p:subfield[@code='n'][contains
-        ($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'University')
-        or contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'Université')
-        or contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'Universidad')
-        or contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'College')
-        or contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'Universität')
-        or contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'Graduate Institute')
-        and not(contains($record/p:datafield[@tag='033A']/p:subfield[@code='n'], 'Press'))]">
+        <xsl:when test="
+  $record/p:datafield[@tag='033A']/p:subfield[@code='n'][
+    (
+      contains(., 'University')
+      or contains(., 'Université')
+      or contains(., 'Universidad')
+      or contains(., 'College')
+      or contains(., 'Universität')
+      or contains(., 'Graduate Institute')
+    )
+    and not(contains(., 'Press'))
+    and not(contains(., 'Presses'))
+    and not(contains(., 'Universitätsverlag'))
+    and not(contains(., 'UniversitéPresses'))
+  ]
+">
+
           <xsl:attribute name="eventType">creation</xsl:attribute>
 
           <xsl:call-template name="common_date_created">
