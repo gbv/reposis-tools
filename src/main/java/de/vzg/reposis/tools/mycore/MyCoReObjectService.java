@@ -288,6 +288,29 @@ public class MyCoReObjectService {
         }
     }
 
+    public boolean addPPNUriIdentifier(Document mycoreObject, String ppn) {
+        XPathExpression<Element> modsXPath = XPathFactory.instance()
+            .compile(MODS_ELEMENT_XPATH, Filters.element(), null, MODS_NAMESPACE);
+        Element modsElement = modsXPath.evaluateFirst(mycoreObject);
+        if (modsElement == null) {
+            throw new IllegalArgumentException("MODS element not found");
+        }
+
+        String uri = "http://uri.gbv.de/document/gvk:ppn:" + ppn;
+        boolean exists = modsElement.getChildren("identifier", MODS_NAMESPACE).stream()
+            .anyMatch(identifier -> "uri".equals(identifier.getAttributeValue("type"))
+                && uri.equals(identifier.getTextTrim()));
+        if (exists) {
+            return false;
+        }
+
+        modsElement.addContent(new Element("identifier", MODS_NAMESPACE)
+            .setAttribute("type", "uri")
+            .setText(uri));
+        sortMODSElement(modsElement);
+        return true;
+    }
+
     public void sortMODSInMyCoreObject(Document mycoreObject) {
         XPathExpression<Element> modsXPath = XPathFactory.instance()
             .compile(MODS_ELEMENT_XPATH, Filters.element(), null, MODS_NAMESPACE);

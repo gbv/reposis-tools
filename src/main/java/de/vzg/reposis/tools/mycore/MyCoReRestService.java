@@ -21,6 +21,8 @@ import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.logging.log4j.LogManager;
 import org.jdom2.Document;
+import org.jdom2.JDOMException;
+import org.jdom2.input.SAXBuilder;
 import org.jdom2.output.Format;
 import org.jdom2.output.XMLOutputter;
 import org.springframework.stereotype.Service;
@@ -87,6 +89,49 @@ public class MyCoReRestService {
         }
 
         throw new IOException("Error while ingesting MCRObject. " + execute.getCode() + " - "
+            + execute.getReasonPhrase());
+    }
+
+    public Document getObject(String repo, String auth, String objectID) throws IOException {
+        final String uriString = appendSlashIfNotPresent(repo) + OBJECT_API_PATH + "/" + objectID;
+        final HttpClient httpClient = HttpClientBuilder.create().build();
+        final HttpGet get = new HttpGet(uriString);
+        get.setHeader("User-Agent", USER_AGENT);
+        get.setHeader("Authorization", auth);
+
+        return httpClient.execute(get, (resp) -> {
+            if (resp.getCode() != 200) {
+                throw new IOException("Error while reading MCRObject " + objectID + ". " + resp.getCode() + " - "
+                    + resp.getReasonPhrase());
+            }
+
+            try (final InputStream is = resp.getEntity().getContent()) {
+                return new SAXBuilder().build(is);
+            } catch (JDOMException e) {
+                throw new IOException("Error while parsing MCRObject " + objectID, e);
+            }
+        });
+    }
+
+    public void updateObject(String repo, String auth, String objectID, Document object) throws IOException {
+        final String uriString = appendSlashIfNotPresent(repo) + OBJECT_API_PATH;
+        final HttpClient httpClient = HttpClientBuilder.create().build();
+        final HttpPost post = new HttpPost(uriString);
+        post.setHeader("User-Agent", USER_AGENT);
+        post.setHeader("Authorization", auth);
+        final String entity = new XMLOutputter(Format.getPrettyFormat()).outputString(object);
+
+        post.setEntity(MultipartEntityBuilder.create()
+            .addBinaryBody("file", new ByteArrayInputStream(entity.getBytes(StandardCharsets.UTF_8)))
+            .build());
+
+        final HttpResponse execute = httpClient.execute(post);
+
+        if (execute.getCode() == 201) {
+            return;
+        }
+
+        throw new IOException("Error while updating MCRObject " + objectID + ". " + execute.getCode() + " - "
             + execute.getReasonPhrase());
     }
 

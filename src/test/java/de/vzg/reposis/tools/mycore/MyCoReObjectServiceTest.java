@@ -1,7 +1,9 @@
 package de.vzg.reposis.tools.mycore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
 
@@ -94,5 +96,37 @@ class MyCoReObjectServiceTest {
         Document doc4 = parseXml(xml4);
         service.setParent(doc4, "parent4");
         assertEquals("parent4", service.getParent(doc4));
+    }
+
+    @Test
+    void addPPNUriIdentifier() throws Exception {
+        MyCoReObjectService service = new MyCoReObjectService();
+        String xml = """
+                <mycoreobject>
+                  <metadata>
+                    <def.modsContainer>
+                      <modsContainer>
+                        <mods:mods xmlns:mods="http://www.loc.gov/mods/v3">
+                          <mods:titleInfo>
+                            <mods:title>Test</mods:title>
+                          </mods:titleInfo>
+                        </mods:mods>
+                      </modsContainer>
+                    </def.modsContainer>
+                  </metadata>
+                </mycoreobject>
+            """;
+
+        Document doc = parseXml(xml);
+        assertTrue(service.addPPNUriIdentifier(doc, "1970664444"));
+        assertFalse(service.addPPNUriIdentifier(doc, "1970664444"));
+
+        String expected = "http://uri.gbv.de/document/gvk:ppn:1970664444";
+        assertEquals(expected, doc.getRootElement()
+            .getChild("metadata")
+            .getChild("def.modsContainer")
+            .getChild("modsContainer")
+            .getChild("mods", MyCoReObjectService.MODS_NAMESPACE)
+            .getChildTextTrim("identifier", MyCoReObjectService.MODS_NAMESPACE));
     }
 }
