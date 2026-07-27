@@ -8,37 +8,62 @@
                 exclude-result-prefixes="mods pica2mods p xlink"
                 expand-text="yes">
 
-    <xsl:import use-when="system-property('XSL_TESTING')='true'" href="_common/pica2mods-functions.xsl" />
 
     <xsl:param name="MCR.PICA2MODS.DATABASE" select="'k10plus'" />
 
-    <!-- This template is for testing purposes -->
-    <xsl:template match="p:record">
-        <mods:mods>
-            <xsl:call-template name="modsGenre" />
-        </mods:mods>
-    </xsl:template>
+
 
     <xsl:template name="modsGenre">
-        <xsl:variable name="genreID">
-            <xsl:choose>
-                <xsl:when test="./p:datafield[@tag='002@']/p:subfield[@code='0'] = 'Asu'">
-                    <xsl:text>article</xsl:text>
-                </xsl:when>
-                <xsl:when test="./p:datafield[@tag='002@']/p:subfield[@code='0'] = 'Aau' and
-                            ./p:datafield[@tag='037A']/p:subfield[@code='a' and
-                            contains(., 'Unpublished Doctoral Dissertations /Higher Degree Theses')]">
-                    <xsl:text>dissertation</xsl:text>
-                </xsl:when>
-                <xsl:when test="./p:datafield[@tag='002@']/p:subfield[@code='0'] = 'Aau'">
-                    <xsl:text>monograph</xsl:text>
-                </xsl:when>
-                <xsl:otherwise>
-                    <xsl:message>WARNING: no genre found for <xsl:value-of select="./p:datafield[@tag='003@']//p:subfield[@code='0']"/></xsl:message>
-                </xsl:otherwise>
-            </xsl:choose>
-        </xsl:variable>
-        <xsl:if test="string-length($genreID) &gt; 0">
+      <xsl:variable name="code" select="normalize-space(./p:datafield[@tag='002@']/p:subfield[@code='0'])"/>
+
+      <xsl:variable name="genreID">
+        <xsl:choose>
+
+          <!--  Dissertation -->
+          <xsl:when test="$code = 'Aau' and
+                    ./p:datafield[@tag='037A']/p:subfield[@code='a' and
+                    contains(., 'Unpublished Doctoral Dissertations /Higher Degree Theses')]">
+            <xsl:text>dissertation</xsl:text>
+          </xsl:when>
+
+          <!--  Monographien  -->
+          <xsl:when test="
+        starts-with($code,'Aa') or
+        starts-with($code,'Oa') or
+        starts-with($code,'Af') or
+        starts-with($code,'AF') or
+        starts-with($code,'Of') or
+        starts-with($code,'OF') or
+        starts-with($code,'Ac') or
+        starts-with($code,'Oc')
+    ">
+            <xsl:text>monograph</xsl:text>
+          </xsl:when>
+
+          <!-- Zeitschriften -->
+          <xsl:when test="starts-with($code,'Ab') or starts-with($code,'Ob')">
+            <xsl:text>journal</xsl:text>
+          </xsl:when>
+
+          <!-- Serien -->
+          <xsl:when test="starts-with($code,'Ad')">
+            <xsl:text>series</xsl:text>
+          </xsl:when>
+
+          <!-- article  -->
+          <xsl:when test="$code = 'Asu'">
+            <xsl:text>article</xsl:text>
+          </xsl:when>
+
+          <xsl:otherwise>
+            <xsl:message>
+              WARNING: no genre found for <xsl:value-of select="$code"/>
+            </xsl:message>
+          </xsl:otherwise>
+        </xsl:choose>
+      </xsl:variable>
+
+      <xsl:if test="string-length($genreID) &gt; 0">
             <mods:genre type="intern"
                         authorityURI="http://www.mycore.org/classifications/mir_genres"
                         valueURI="http://www.mycore.org/classifications/mir_genres#{$genreID}"/>
